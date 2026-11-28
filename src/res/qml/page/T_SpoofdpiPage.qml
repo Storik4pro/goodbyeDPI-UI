@@ -131,7 +131,7 @@ ScrollablePage {
 
                     Label {
                         id: timeLabel
-                        text: backend.get_element_loc("component_not_installed_tip")
+                        text: backend.get_element_loc("component_not_available")
                         font: Typography.body
                         wrapMode: Text.Wrap
                         Layout.preferredWidth: Math.min(960, Math.max(300, base_layout.width - 20))
@@ -178,7 +178,7 @@ ScrollablePage {
                     id: checkBtn
                     text: backend.get_element_loc("update_available_btn_t")
                     highlighted: true
-                    enabled:!systemProcessHelper.is_alive()
+                    enabled: false
                     Layout.minimumWidth: 50
                     Layout.alignment: Qt.AlignRight|Qt.AlignVCenter
                     
