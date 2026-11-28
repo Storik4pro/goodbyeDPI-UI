@@ -543,6 +543,10 @@ class Backend(QObject):
     @Slot(str, str, result=bool)
     def getBool(self, key, setting):
         if setting == '': return False
+        if key == "NOTIFICATIONS" and setting == "notify_cdpiui_update":
+            return settings.settings.getboolean(key, setting, fallback=True)
+        if key == "APPEARANCE_MODE" and setting == "hide_cdpiui_home_banner":
+            return settings.settings.getboolean(key, setting, fallback=False)
         sett = settings.settings[key][setting]
         if setting == "usebetafeatures" and DEBUG: sett = "True"
         return True if sett == 'True' else False

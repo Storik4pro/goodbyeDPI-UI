@@ -870,10 +870,17 @@ FramelessWindow {
                         system_tray.destroy()
                     }
                 }
-            } else if (notificationId === "#NOTF_UPDATE") {
+            } else if (notificationId === "#NOTF_UPDATE" || notificationId === "#NOTF_CDPIUI_UPDATE") {
                 if (action === "user_not_dismissed") {
                     windowState = true
-                    window.show()
+                    if (window.visibility === Window.Minimized) {
+                        if (isMaximized)
+                            window.showMaximized()
+                        else
+                            window.showNormal()
+                    } else {
+                        window.show()
+                    }
                     window.raise()
                     window.requestActivate()
                     if (system_tray && backend.getValue("APPEARANCE_MODE", "quit_to") !== "tray") {
@@ -912,6 +919,17 @@ FramelessWindow {
                     WindowRouter.go('/conditionalrun')
                 }
             }
+        }
+    }
+
+    Timer {
+        id: updateCheckTimer
+        interval: 100000
+        running: true
+        repeat: false
+        onTriggered: {
+            if (backend.getBool("NOTIFICATIONS", "notify_cdpiui_update"))
+                Qt.callLater(toast.show_notification, "#NOTF_CDPIUI_UPDATE", "GoodbyeDPI UI", backend.get_element_loc("cdpiui_update_notification"))
         }
     }
 
@@ -962,7 +980,7 @@ FramelessWindow {
         if (backend.getBool('GLOBAL', 'conditionenabled')) {
             systemProcessHelper.start_process_checker()
         }
-        
+        updateCheckTimer.start()
     }
    
     

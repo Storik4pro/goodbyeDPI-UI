@@ -1,6 +1,7 @@
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import time
 import traceback
@@ -19,6 +20,12 @@ from utils import change_setting, download_update, get_download_url, get_latest_
 
 logger = AppLogger(VERSION, "patcher", DIRECTORY)
 
+CDPIUI_UPDATE_FILENAME = "UpdateHelperFromGDPIUI.exe"
+CDPIUI_UPDATE_URL = (
+    "https://github.com/Storik4pro/GDPIUI-update-assistant/releases/latest/download/"
+    + CDPIUI_UPDATE_FILENAME
+)
+
 class Patcher(QObject):
     errorHappens = Signal(str)
     downloadProgress = Signal(float)
@@ -28,46 +35,70 @@ class Patcher(QObject):
     patcherWorkFinished = Signal()
     preparationProgress = Signal()
 
-    def __init__(self):
+    def __init__(self, stop_processes_for_migration):
         super().__init__()
         self.state = 'quit'
+        self.qthread = None
+        self._downloading_cdpiui = False
+        self._stop_processes_for_migration = stop_processes_for_migration
 
-    @Slot()
+    @Slot(result=bool)
     def download_update(self):
-        self.qthread = QThread()
-        self.worker = PatchDownloadWorker()
-        self.worker.moveToThread(self.qthread)
+        return self._start_worker(PatchDownloadWorker())
 
-        self.qthread.started.connect(self.worker.run)
-        self.worker.progressChanged.connect(self.downloadProgress)
-        self.worker.progressChanged.connect(self.progressChanged)
-        self.worker.speedInfoChanged.connect(self.speedInfoChanged)
-        self.worker.downloadFinished.connect(self.downloadFinished)
-        self.worker.error.connect(self.downloadFinished)
-        self.worker.preparationProgress.connect(self.preparationProgress)
-        self.worker.preparationProgress.connect(self.preparation)
-        self.worker.workFinished.connect(self._quit)
-        self.worker.workFinished.connect(self.qthread.quit)
-        self.worker.workFinished.connect(self.worker.deleteLater)
+    @Slot(result=bool)
+    def download_cdpiui_update(self):
+        return self._start_worker(PatchDownloadWorker(migrate_to_cdpiui=True))
+
+    @Slot(result=bool)
+    def is_downloading_cdpiui(self):
+        return self._downloading_cdpiui
+
+    @Slot(str, result=bool)
+    def add_local_patch(self, file_path):
+        return self._start_worker(PatchDownloadWorker(file_path))
+
+    def _start_worker(self, worker):
+        if self.qthread is not None:
+            return False
+
+        self.qthread = QThread()
+        self.worker = worker
+        self._downloading_cdpiui = worker.migrate_to_cdpiui
+        worker.moveToThread(self.qthread)
+
+        self.qthread.started.connect(worker.run)
+        worker.progressChanged.connect(self.downloadProgress)
+        worker.workFinished.connect(self.qthread.quit)
+        worker.workFinished.connect(worker.deleteLater)
+        self.qthread.finished.connect(self._worker_finished)
         self.qthread.finished.connect(self.qthread.deleteLater)
 
+        if worker.local_file_path:
+            worker.error.connect(self.errorHappens)
+            worker.workFinished.connect(self.patcherWorkFinished)
+        else:
+            worker.progressChanged.connect(self.progressChanged)
+            worker.speedInfoChanged.connect(self.speedInfoChanged)
+            worker.downloadFinished.connect(self._download_finished)
+            worker.error.connect(self.downloadFinished)
+            worker.preparationProgress.connect(self.preparationProgress)
+            worker.preparationProgress.connect(self.preparation)
+
         self.qthread.start()
+        return True
 
     @Slot(str)
-    def add_local_patch(self, file_path):
-        self.qthread = QThread()
-        self.worker = PatchDownloadWorker(file_path)
-        self.worker.moveToThread(self.qthread)
-
-        self.qthread.started.connect(self.worker.run)
-        self.worker.progressChanged.connect(self.downloadProgress)
-        self.worker.error.connect(self.errorHappens)
-        self.worker.workFinished.connect(self.qthread.quit)
-        self.worker.workFinished.connect(self.worker.deleteLater)
-        self.worker.workFinished.connect(self.patcherWorkFinished)
-        self.qthread.finished.connect(self.qthread.deleteLater)
-
-        self.qthread.start()
+    def _download_finished(self, result):
+        if self._downloading_cdpiui and result == 'True':
+            try:
+                self._stop_processes_for_migration()
+            finally:
+                # The assistant owns the update as soon as its process starts.
+                os._exit(0)
+            return
+        self._downloading_cdpiui = False
+        self.downloadFinished.emit(result)
         
     @Slot()
     def open_requirements(self):
@@ -88,8 +119,10 @@ class Patcher(QObject):
         self.state = 'preparation'
         
     @Slot()
-    def _quit(self):
+    def _worker_finished(self):
         self.state = 'quit'
+        self.qthread = None
+        self.worker = None
             
     @Slot(result=bool)
     def is_getting_ready(self):
@@ -106,9 +139,10 @@ class PatchDownloadWorker(QObject):
     workFinished = Signal()
     preparationProgress = Signal()
 
-    def __init__(self, local_file_path=None):
+    def __init__(self, local_file_path=None, *, migrate_to_cdpiui=False):
         super().__init__()
         self.local_file_path = local_file_path
+        self.migrate_to_cdpiui = migrate_to_cdpiui
         self.processed_patches = []
 
     def run(self):
@@ -118,12 +152,52 @@ class PatchDownloadWorker(QObject):
             success = self._process_patch(self.local_file_path, mode='manual')
             self.workFinished.emit()
             return 
+        if self.migrate_to_cdpiui:
+            success = self._download_and_launch_cdpiui_update()
         else:
             success = self._download_update()
         self.downloadFinished.emit(success)
         self.workFinished.emit()
         return
-        
+
+    def _download_and_launch_cdpiui_update(self):
+        staging_directory = None
+        launched = False
+        try:
+            staging_directory = tempfile.mkdtemp(prefix="cdpiui-update-")
+            executable = os.path.join(staging_directory, CDPIUI_UPDATE_FILENAME)
+            download_update(
+                CDPIUI_UPDATE_URL,
+                executable,
+                self.progressChanged,
+                speed_changed_signal=self.speedInfoChanged,
+                debug_check=False,
+                timeout=(10, 30),
+            )
+            with open(executable, "rb") as downloaded_file:
+                if downloaded_file.read(2) != b"MZ":
+                    return 'ERR_CDPIUI_INVALID_EXECUTABLE'
+
+            application_directory = os.path.abspath(DIRECTORY or DEBUG_PATH)
+            try:
+                subprocess.Popen(
+                    [executable, "--goodbyedpi-path", application_directory],
+                    cwd=staging_directory,
+                )
+            except OSError as error:
+                logger.create_error_log(f"Could not start the CDPIUI update assistant: {error}")
+                return 'ERR_CDPIUI_LAUNCH'
+
+            launched = True
+            return 'True'
+        except requests.HTTPError as error:
+            return f'ERR_SERVER_STATUS_CODE_{error.response.status_code}'
+        except (requests.RequestException, OSError, ValueError) as error:
+            logger.create_error_log(f"Could not download the CDPIUI update assistant: {error}")
+            return 'ERR_CDPIUI_DOWNLOAD'
+        finally:
+            if staging_directory and not launched:
+                shutil.rmtree(staging_directory, ignore_errors=True)
 
     def _download_update(self):
         filename = 'patch.cdpipatch'

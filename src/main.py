@@ -50,7 +50,14 @@ try:
         multiWindow = MultiWindow()
         goodCheck = GoodCheckHelper(process)
         afterUpdate = AfterUpdateHelper()
-        patcher = Patcher()
+
+        def stop_processes_for_migration():
+            try:
+                goodCheck.stop_process()
+            finally:
+                process.stop_process()
+
+        patcher = Patcher(stop_processes_for_migration)
         iconImageProvider = IconImageProvider()
         proxyHelper = ProxyHelper(iconImageProvider)
         systemProcessHelper = SystemProcessHelper(process)

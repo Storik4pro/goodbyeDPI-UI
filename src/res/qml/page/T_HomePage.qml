@@ -4,6 +4,7 @@ import QtQuick.Controls
 import FluentUI.Controls
 import FluentUI.impl
 import GoodbyeDPI_UI
+import "../component"
 
 ScrollablePage {
     title: backend.get_element_loc("home")
@@ -13,11 +14,26 @@ ScrollablePage {
     property string engine_version: backend.getValue('COMPONENTS', backend.getValue('GLOBAL', 'engine').toLowerCase()+"_version")
     property string preset: process.get_preset()
     property bool stopBtnEnabled: !goodCheck.is_process_alive()
+    property bool cdpiuiBannerHidden: backend.getBool("APPEARANCE_MODE", "hide_cdpiui_home_banner")
     ColumnLayout {
         Layout.preferredWidth: Math.min(1000, parent.width)
         Layout.minimumWidth: 300
         Layout.maximumWidth: 1000
         Layout.alignment: Qt.AlignCenter
+
+        CdpiuiUpdateBanner {
+            visible: !page.cdpiuiBannerHidden
+            dismissible: true
+            Layout.fillWidth: true
+            Layout.bottomMargin: 10
+            actionText: backend.get_element_loc("cdpiui_update_details")
+            onActionClicked: page_router.go("/update")
+            onDismissed: {
+                backend.toggleBool("APPEARANCE_MODE", "hide_cdpiui_home_banner", true)
+                page.cdpiuiBannerHidden = true
+            }
+        }
+
         RowLayout{
             IconLabel {
                 icon.width: 15
