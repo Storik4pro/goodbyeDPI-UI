@@ -1,3 +1,12 @@
+> [!important]
+> Поддержка этого приложения прекращена. Пожалуйста, перейдите на [CDPIUI](https://github.com/Storik4pro/cdpiui) – *новою версию GoodbyeDPI-UI* – или другое GUI приложение для получения обновлений и сохранения доступа к сети Интернет, пока это возможно. Полный список нововведений можно получить на [странице релиза CDPIUI](https://github.com/Storik4pro/cdpiui/releases/tag/1.0.3.2). Обновление бесплатно и может бать загружено через штатный механизм обновления GoodbyeDPI-UI, однако оно не загружается автоматически и требует дополнительного подтверждения для переноса настроек (хотя, я рекомендую их не переносить и настроить Zapret 2 с нуля)
+
+❤️ Спасибо за то что использовали это приложение! 
+
+
+
+
+
 ![icon](https://github.com/user-attachments/assets/e67c903c-e649-4560-8483-3d0bde4d1e0f)
 
 Добро пожаловать в GoodbyeDPI UI! Это пользовательский интерфейс для проектов [goodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI), [zapret](https://github.com/bol-van/zapret) [byeDPI](https://github.com/hufrea/byedpi) и [spoofDPI](https://github.com/xvzc/SpoofDPI)
