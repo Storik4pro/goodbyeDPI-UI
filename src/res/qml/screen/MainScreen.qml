@@ -164,7 +164,7 @@ Item{
     Connections {
         target:toast
         function onNotificationAction(notificationId, action) {
-            if (notificationId === "#NOTF_UPDATE") {
+            if (notificationId === "#NOTF_UPDATE" || notificationId === "#NOTF_CDPIUI_UPDATE") {
                 if (action === "user_not_dismissed") {
                     Qt.callLater(page_router.go, "/update")
                 }

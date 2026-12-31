@@ -628,10 +628,12 @@ def download_update(
     directory,
     signal=None, 
     speed_changed_signal=None, 
-    debug_check=True
+    debug_check=True,
+    timeout=None,
     ):
     if not debug_check or not DEBUG or signal is None:
-        with requests.get(url, stream=True) as r:
+        with requests.get(url, stream=True, timeout=timeout) as r:
+            r.raise_for_status()
             total_length = r.headers.get('content-length')
             if total_length is None:
                 with open(directory, 'wb') as f:
@@ -641,7 +643,7 @@ def download_update(
                 start = time.time()
                 total_length = int(total_length)
                 with open(directory, 'wb') as f:
-                    for data in r.iter_content(chunk_size=4096):
+                    for data in r.iter_content(chunk_size=64 * 1024):
                         now = time.time()
                             
                         dl += len(data)

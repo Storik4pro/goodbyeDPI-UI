@@ -4,6 +4,7 @@ import QtQuick.Controls
 import FluentUI.Controls
 import FluentUI.impl
 import GoodbyeDPI_UI
+import "../component"
 
 
 ScrollablePage {
@@ -15,6 +16,7 @@ ScrollablePage {
     property bool updatesAvailable: backend.getBool('GLOBAL', 'updatesavailable')
     property bool isUpdating: false
     property bool isDownloading : false
+    property bool isDownloadingCdpiui: patcher.is_downloading_cdpiui()
     property string availableVersion: backend.getValue('GLOBAL', 'version_to_update')
     property bool isError : false
     property string errorText: ''
@@ -99,6 +101,18 @@ ScrollablePage {
         Layout.minimumWidth: 300
         Layout.maximumWidth: 1000
         Layout.alignment: Qt.AlignHCenter
+
+        CdpiuiUpdateBanner {
+            Layout.fillWidth: true
+            actionText: backend.get_element_loc("cdpiui_update_now")
+            actionEnabled: !isUpdating && !isDownloading && !getting_ready
+            onActionClicked: {
+                if (patcher.download_cdpiui_update()) {
+                    isDownloadingCdpiui = true
+                    beginDownload()
+                }
+            }
+        }
 
         Rectangle {
             color: "#CCCCCC"
@@ -194,16 +208,17 @@ ScrollablePage {
                         ColumnLayout {
                             visible:isDownloading || isUpdating || getting_ready
                             RowLayout {
+                                Layout.fillWidth: true
                                 Label {
                                     id:mainLabel
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
                                     text:isError ? backend.get_element_loc("update_fail") :
+                                         isDownloadingCdpiui ? backend.get_element_loc("cdpiui_update_downloading") :
                                          isDownloading ? backend.get_element_loc("update_downloading") :
                                          isUpdating ? backend.get_element_loc("update_check") :
                                          updatesAvailable ? backend.get_element_loc("update_available_t") : 
                                          getting_ready? backend.get_element_loc("getting_ready") : backend.get_element_loc("update_available_f")
-                                }
-                                Item {
-                                    Layout.fillWidth:true
                                 }
                                 Label {
                                     id:speedLabel
@@ -405,8 +420,8 @@ ScrollablePage {
                                         enabled:!goodCheck.is_process_alive() && !systemProcessHelper.is_alive()
                                         onClicked: {
                                             if (updatesAvailable) {
-                                                enabled = false
-                                                download_update()
+                                                if (patcher.download_update())
+                                                    beginDownload()
                                             } else {
                                                 checkForUpdates()
                                             }
@@ -726,7 +741,9 @@ ScrollablePage {
         if (window.title !== title){
             multiWindow.close_window(title);
         }
-        if (getting_ready){
+        if (isDownloadingCdpiui) {
+            beginDownload()
+        } else if (getting_ready){
             progressBar.visible = true
             checkBtn.enabled = false
         }
@@ -762,7 +779,7 @@ ScrollablePage {
         backend.get_download_url()
     }
 
-    function download_update() {
+    function beginDownload() {
         recalculateGrid()
         isError = false
         checkBtn.enabled = false
@@ -772,8 +789,8 @@ ScrollablePage {
         progressBarDownload.value = 0
         getting_ready = false
         speedLabel.text = backend.get_element_loc("calculating")
-        checkBtn.text = backend.get_element_loc("update_available_btn_t")
-        patcher.download_update()
+        if (!isDownloadingCdpiui)
+            checkBtn.text = backend.get_element_loc("update_available_btn_t")
     }
 
     function showWhatsNew() {
@@ -801,10 +818,12 @@ ScrollablePage {
             recalculateGrid()
             isError = false
             var version = arguments[0]
-            progressBar.visible = false
-            checkBtn.enabled = true
             isUpdating = false
-            getting_ready = false
+            if (!isDownloading) {
+                progressBar.visible = false
+                checkBtn.enabled = true
+                getting_ready = false
+            }
             if (version !== 'false') {
                 updatesAvailable = true
                 availableVersion = version
@@ -841,8 +860,8 @@ ScrollablePage {
             checkBtn.enabled = false
             isDownloading = true
             getting_ready = false
-            checkBtn.text = backend.get_element_loc("update_available_btn_t")
-            console.log(progress, progressBarDownload.value)
+            if (!isDownloadingCdpiui)
+                checkBtn.text = backend.get_element_loc("update_available_btn_t")
         }
         function onPreparationProgress() {
             recalculateGrid()
@@ -855,6 +874,8 @@ ScrollablePage {
 
         function onDownloadFinished() {
             var success = arguments[0]
+            var wasDownloadingCdpiui = isDownloadingCdpiui
+            isDownloadingCdpiui = false
             isDownloading = false
             getting_ready = false
             progressBarDownload.visible = false
@@ -867,7 +888,8 @@ ScrollablePage {
             } else {
                 isError = true
                 checkBtn.enabled = true
-                checkBtn.text = backend.get_element_loc("retry")
+                if (!wasDownloadingCdpiui)
+                    checkBtn.text = backend.get_element_loc("retry")
                 progressBar.visible = false
                 errorText = success
             }

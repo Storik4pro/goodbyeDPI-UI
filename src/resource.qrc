@@ -5,6 +5,7 @@
         <file>res/image/glogo.png</file>
         <file>res/image/tray_logo.png</file>
         <file>res/image/c_logo.png</file>
+        <file>res/image/cdpiui-banner.png</file>
         <file>res/image/tray_logo_green.png</file>
         <file>res/image/tray_logo_red.png</file>
         <file>res/image/update.png</file>
@@ -19,6 +20,7 @@
         <file>res/qml/App.qml</file>
         <file>res/qml/Global.qml</file>
         <file>res/qml/component/CardHighlight.qml</file>
+        <file>res/qml/component/CdpiuiUpdateBanner.qml</file>
         <file>res/qml/component/FpsItem.qml</file>
         <file>res/qml/page/T_Home.qml</file>
         <file>res/qml/page/T_HomePage.qml</file>

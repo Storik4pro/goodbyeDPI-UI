@@ -3,7 +3,7 @@ requests
 toasted
 pywin32
 pillow
-PySide6
+PySide6==6.7.2
 pywinpty
 python-dotenv==1.0.1
 pydantic==2.10.6
@@ -11,3 +11,5 @@ aiohttp==3.11.13
 icmplib==3.0.4
 packaging==24.2
 markdown==3.8
+qasync==0.28.0
+qrcode==8.2

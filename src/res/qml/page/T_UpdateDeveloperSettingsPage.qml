@@ -233,6 +233,8 @@ ScrollablePage {
     }
 
     function apply_patch(filePath) {
+        if (!patcher.add_local_patch(filePath))
+            return
         rest1.visible = true
         progressBar.visible = true
         btn.visible = false
@@ -240,7 +242,6 @@ ScrollablePage {
         icon.visible = false
         patcherTipTitle.text = backend.get_element_loc('getting_ready')
         patcherTip.text = backend.get_element_loc('applying_tip')
-        patcher.add_local_patch(filePath)
     }
 
     Connections {
